@@ -89,3 +89,4 @@ Global feed and trending (needs an analytics engine), "made it" posts, health an
 
 ## Log
 - 2026-12-10 — Product scope, milestones, and system design settled with the author across a design-track interview. Feature list mirrored to Notion "Feature Set" → MVP.
+- 2026-12-10 — Package layout inside `api/` (#23): `cmd/api` holds `main` (config load, HTTP server, graceful shutdown); everything else lives under `internal/` — `internal/appconfig` (env config; not `config/`, which the root `.gitignore` ignores) and `internal/server` (routes and probes). The data layer will be its own `internal/` package and the only one that opens a connection.
