@@ -54,7 +54,43 @@ services:
     volumes:
       - redis_data:/data
 
+  # --- v2 stack (Go API + Postgres). Start with: docker compose up postgres api
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-meemeals}
+      POSTGRES_DB: ${POSTGRES_DB:-meemeals}
+      # No default: Postgres refuses to start until POSTGRES_PASSWORD is set in .env.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    ports:
+      - "${API_PORT:-8081}:8081"
+    environment:
+      PORT: "8081"
+      APP_ENV: ${APP_ENV:-dev}
+      DATABASE_URL: postgres://${POSTGRES_USER:-meemeals}:${POSTGRES_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-meemeals}?sslmode=disable
+      COGNITO_REGION: ${COGNITO_REGION:-}
+      COGNITO_USER_POOL_ID: ${COGNITO_USER_POOL_ID:-}
+      COGNITO_CLIENT_ID: ${COGNITO_CLIENT_ID:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   mongo_data:
   redis_data:
-
+  postgres_data:
