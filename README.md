@@ -16,3 +16,13 @@ Run Docker Services
 Rebuild
 docker compose down -v --remove-orphans
 docker compose up --build
+
+## Running the new stack (Go API + Postgres)
+
+The Go service in `api/` and its Postgres database run alongside the v1 services above, on ports that don't collide with them.
+
+1. `cp .env.example .env` and set `POSTGRES_PASSWORD` (Postgres won't start without it).
+2. `docker compose up --build postgres api`
+3. Check it: `curl localhost:8081/api/healthz` and `curl localhost:8081/api/readyz`.
+
+The API is on `localhost:8081` and Postgres on `localhost:5432` (change them with `API_PORT` / `POSTGRES_PORT` in `.env`). Data lives in the `postgres_data` volume; `docker compose down -v` deletes it.
