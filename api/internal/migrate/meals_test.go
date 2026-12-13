@@ -1,46 +1,12 @@
 package migrate_test
 
 import (
-	"database/sql"
-	"log/slog"
 	"strings"
 	"testing"
-
-	"github.com/Craigp10/MeeMeals/api/internal/migrate"
 )
 
-// seedUser inserts a single user and returns its id, so meal tests have an
-// owner to reference.
-func seedUser(t *testing.T, db *sql.DB, cognitoSub, username string) string {
-	t.Helper()
-	var id string
-	err := db.QueryRow(
-		`INSERT INTO users (cognito_sub, username) VALUES ($1, $2) RETURNING id`,
-		cognitoSub, username,
-	).Scan(&id)
-	if err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
-	return id
-}
-
-// mustScanString runs query, which must return exactly one row with one
-// text column, and fails the test if the query or the scan errors.
-func mustScanString(t *testing.T, db *sql.DB, query string, args ...any) string {
-	t.Helper()
-	var s string
-	if err := db.QueryRow(query, args...).Scan(&s); err != nil {
-		t.Fatalf("scan %q: %v", query, err)
-	}
-	return s
-}
-
 func TestMealVisibilityDefaultsToPublic(t *testing.T) {
-	url := freshDatabase(t)
-	if err := migrate.Up(t.Context(), url, slog.New(slog.DiscardHandler)); err != nil {
-		t.Fatal(err)
-	}
-	db := open(t, url)
+	db := freshMigratedDB(t)
 	owner := seedUser(t, db, "sub-1", "craig")
 
 	mustExec(t, db, `INSERT INTO meals (owner_id, title) VALUES ($1, 'Soup')`, owner)
@@ -53,11 +19,7 @@ func TestMealVisibilityDefaultsToPublic(t *testing.T) {
 }
 
 func TestForkedFromSurvivesSoftDeleteOfItsSource(t *testing.T) {
-	url := freshDatabase(t)
-	if err := migrate.Up(t.Context(), url, slog.New(slog.DiscardHandler)); err != nil {
-		t.Fatal(err)
-	}
-	db := open(t, url)
+	db := freshMigratedDB(t)
 	owner := seedUser(t, db, "sub-1", "craig")
 
 	var sourceID string
@@ -89,11 +51,7 @@ func TestForkedFromSurvivesSoftDeleteOfItsSource(t *testing.T) {
 }
 
 func TestMealChildrenAreOrderedAndScopedToTheirMeal(t *testing.T) {
-	url := freshDatabase(t)
-	if err := migrate.Up(t.Context(), url, slog.New(slog.DiscardHandler)); err != nil {
-		t.Fatal(err)
-	}
-	db := open(t, url)
+	db := freshMigratedDB(t)
 	owner := seedUser(t, db, "sub-1", "craig")
 
 	var mealOneID, mealTwoID string
@@ -122,11 +80,7 @@ func TestMealChildrenAreOrderedAndScopedToTheirMeal(t *testing.T) {
 }
 
 func TestMealTagsAreUniquePerMeal(t *testing.T) {
-	url := freshDatabase(t)
-	if err := migrate.Up(t.Context(), url, slog.New(slog.DiscardHandler)); err != nil {
-		t.Fatal(err)
-	}
-	db := open(t, url)
+	db := freshMigratedDB(t)
 	owner := seedUser(t, db, "sub-1", "craig")
 
 	var mealOneID, mealTwoID string
@@ -147,11 +101,7 @@ func TestMealTagsAreUniquePerMeal(t *testing.T) {
 }
 
 func TestMealIndexesExist(t *testing.T) {
-	url := freshDatabase(t)
-	if err := migrate.Up(t.Context(), url, slog.New(slog.DiscardHandler)); err != nil {
-		t.Fatal(err)
-	}
-	db := open(t, url)
+	db := freshMigratedDB(t)
 
 	rows, err := db.Query(`SELECT indexdef FROM pg_indexes WHERE tablename = 'meals'`)
 	if err != nil {

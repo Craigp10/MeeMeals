@@ -2,11 +2,13 @@ package migrate_test
 
 import (
 	"database/sql"
+	"log/slog"
 	"os"
 	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/Craigp10/MeeMeals/api/internal/migrate"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -97,6 +99,18 @@ func open(t *testing.T, url string) *sql.DB {
 	return db
 }
 
+// freshMigratedDB creates a fresh database, applies every migration to it,
+// and returns an open *sql.DB against it. This is the setup every test in
+// this package needs before it can exercise the schema.
+func freshMigratedDB(t *testing.T) *sql.DB {
+	t.Helper()
+	url := freshDatabase(t)
+	if err := migrate.Up(t.Context(), url, slog.New(slog.DiscardHandler)); err != nil {
+		t.Fatalf("migrate up: %v", err)
+	}
+	return open(t, url)
+}
+
 // mustExec runs query and fails the test if it returns an error.
 func mustExec(t *testing.T, db *sql.DB, query string, args ...any) {
 	t.Helper()
@@ -122,4 +136,31 @@ func mustScanInt(t *testing.T, db *sql.DB, query string, args ...any) int {
 		t.Fatalf("scan %q: %v", query, err)
 	}
 	return n
+}
+
+// mustScanString runs query, which must return exactly one row with one
+// text column, and fails the test if the query or the scan errors.
+func mustScanString(t *testing.T, db *sql.DB, query string, args ...any) string {
+	t.Helper()
+	var s string
+	if err := db.QueryRow(query, args...).Scan(&s); err != nil {
+		t.Fatalf("scan %q: %v", query, err)
+	}
+	return s
+}
+
+// seedUser inserts a single user and returns its id, so tests that need an
+// owner or actor have one to reference. The distinct cognitoSub and
+// username arguments let a test seed more than one user.
+func seedUser(t *testing.T, db *sql.DB, cognitoSub, username string) string {
+	t.Helper()
+	var id string
+	err := db.QueryRow(
+		`INSERT INTO users (cognito_sub, username) VALUES ($1, $2) RETURNING id`,
+		cognitoSub, username,
+	).Scan(&id)
+	if err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	return id
 }
