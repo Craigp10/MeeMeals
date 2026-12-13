@@ -32,7 +32,7 @@ The API is on `localhost:8081` and Postgres on `localhost:5432` (change them wit
 To run migrations by hand against `DATABASE_URL`:
 
 - `api migrate up` — applies every pending migration; safe to run when already up to date.
-- `api migrate down` — rolls back exactly one step (the most recently applied migration).
+- `api migrate down` — rolls back exactly one step (the most recently applied migration). This drops the tables that migration created, and the data in them is not recoverable. It acts on whatever database `DATABASE_URL` names, with no confirmation prompt, so make sure that variable points where you think before running it.
 - `api migrate status` — lists every migration and whether it is applied or pending.
 
 For example, against the compose stack: `docker compose run --rm api migrate status`.
