@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestEventRecordsActorVerbAndObject(t *testing.T) {
+func TestEventOccurredAtDefaultsToNow(t *testing.T) {
 	db := freshMigratedDB(t)
 	actor := seedUser(t, db, "sub-1", "craig")
 	objectID := seedUser(t, db, "sub-2", "sam")
