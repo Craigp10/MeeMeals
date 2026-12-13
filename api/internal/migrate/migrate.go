@@ -39,7 +39,7 @@ func Up(ctx context.Context, databaseURL string, log *slog.Logger) error {
 	return withProvider(ctx, databaseURL, log, func(ctx context.Context, p *goose.Provider) error {
 		results, err := p.Up(ctx)
 		if err != nil {
-			log.DebugContext(ctx, "migrate up failed", slog.Any("error", err))
+			logMigrationFailure(ctx, log, "migrate up failed", err)
 			return fmt.Errorf("could not apply pending migrations")
 		}
 		for _, r := range results {
@@ -62,7 +62,7 @@ func Down(ctx context.Context, databaseURL string, log *slog.Logger) error {
 			if errors.Is(err, goose.ErrNoNextVersion) || errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}
-			log.DebugContext(ctx, "migrate down failed", slog.Any("error", err))
+			logMigrationFailure(ctx, log, "migrate down failed", err)
 			return fmt.Errorf("could not roll back the last migration")
 		}
 		log.InfoContext(ctx, "migration rolled back",
@@ -78,7 +78,7 @@ func Status(ctx context.Context, databaseURL string, log *slog.Logger) error {
 	return withProvider(ctx, databaseURL, log, func(ctx context.Context, p *goose.Provider) error {
 		statuses, err := p.Status(ctx)
 		if err != nil {
-			log.DebugContext(ctx, "migrate status failed", slog.Any("error", err))
+			logMigrationFailure(ctx, log, "migrate status failed", err)
 			return fmt.Errorf("could not read migration status")
 		}
 		for _, s := range statuses {
@@ -98,7 +98,7 @@ func Version(ctx context.Context, databaseURL string, log *slog.Logger) (int64, 
 	err := withProvider(ctx, databaseURL, log, func(ctx context.Context, p *goose.Provider) error {
 		v, err := p.GetDBVersion(ctx)
 		if err != nil {
-			log.DebugContext(ctx, "migrate version failed", slog.Any("error", err))
+			logMigrationFailure(ctx, log, "migrate version failed", err)
 			return fmt.Errorf("could not read the migration version")
 		}
 		version = v
@@ -117,7 +117,7 @@ func AppliedCount(ctx context.Context, databaseURL string, log *slog.Logger) (in
 	err := withProvider(ctx, databaseURL, log, func(ctx context.Context, p *goose.Provider) error {
 		statuses, err := p.Status(ctx)
 		if err != nil {
-			log.DebugContext(ctx, "migrate status failed", slog.Any("error", err))
+			logMigrationFailure(ctx, log, "migrate status failed", err)
 			return fmt.Errorf("could not read migration status")
 		}
 		for _, s := range statuses {
@@ -137,8 +137,10 @@ func AppliedCount(ctx context.Context, databaseURL string, log *slog.Logger) (in
 // Every error returned to the caller is built from our own wording — never
 // from %w-wrapping a database/sql or pgx error — because these errors may
 // reach an operator or a human-facing log without driver detail leaking.
-// The underlying error is logged at debug level first so the cause is still
-// available.
+// The underlying error is logged at error level first so the cause is still
+// available server-side; AGENTS.md's no-driver-detail rule governs what
+// reaches a human through an error value, not what a structured log on the
+// server may record.
 func withProvider(
 	ctx context.Context,
 	databaseURL string,
@@ -147,7 +149,7 @@ func withProvider(
 ) error {
 	db, err := sql.Open("pgx", databaseURL)
 	if err != nil {
-		log.DebugContext(ctx, "could not open database connection", slog.Any("error", err))
+		log.ErrorContext(ctx, "could not open database connection", slog.Any("error", err))
 		return fmt.Errorf("could not open the database named by DATABASE_URL")
 	}
 	defer db.Close()
@@ -155,13 +157,13 @@ func withProvider(
 	pingCtx, cancel := context.WithTimeout(ctx, pingTimeout)
 	defer cancel()
 	if err := db.PingContext(pingCtx); err != nil {
-		log.DebugContext(ctx, "could not reach database", slog.Any("error", err))
+		log.ErrorContext(ctx, "could not reach database", slog.Any("error", err))
 		return fmt.Errorf("could not reach the database named by DATABASE_URL")
 	}
 
 	locker, err := lock.NewPostgresSessionLocker()
 	if err != nil {
-		log.DebugContext(ctx, "could not build session locker", slog.Any("error", err))
+		log.ErrorContext(ctx, "could not build session locker", slog.Any("error", err))
 		return fmt.Errorf("could not prepare the migration lock")
 	}
 
@@ -170,19 +172,52 @@ func withProvider(
 	// so root the filesystem there before handing it to goose.
 	migrationsFS, err := fs.Sub(FS, "migrations")
 	if err != nil {
-		log.DebugContext(ctx, "could not root migrations filesystem", slog.Any("error", err))
+		log.ErrorContext(ctx, "could not root migrations filesystem", slog.Any("error", err))
 		return fmt.Errorf("could not prepare migrations")
 	}
 
 	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrationsFS,
 		goose.WithSlog(log),
 		goose.WithSessionLocker(locker),
+		// goose's own verbose logging (WithVerbose(true)) emits the raw SQL
+		// text of each migration statement via slog. AGENTS.md forbids SQL
+		// in logs, so this option must stay off — do not add it even for
+		// deeper migration debugging.
 	)
 	if err != nil {
-		log.DebugContext(ctx, "could not build migration provider", slog.Any("error", err))
+		log.ErrorContext(ctx, "could not build migration provider", slog.Any("error", err))
 		return fmt.Errorf("could not prepare migrations")
 	}
 	defer provider.Close()
 
 	return fn(ctx, provider)
+}
+
+// logMigrationFailure records the real cause of a migration failure at
+// error level — the returned error (built by the caller) carries none of
+// this detail, so a structured server-side log is the only place an
+// operator can learn it; see the comment on withProvider.
+//
+// goose runs each migration file in its own transaction, so a failure
+// partway through a multi-migration Up leaves the database at an earlier
+// version with the failing migration rolled back: everything before it
+// committed, everything from it on did not. goose reports that shape as a
+// *goose.PartialError. When err is one, this also logs which versions
+// applied and which version failed, so an operator can tell how far the
+// run got without querying the database by hand.
+func logMigrationFailure(ctx context.Context, log *slog.Logger, msg string, err error) {
+	var partial *goose.PartialError
+	if errors.As(err, &partial) {
+		applied := make([]int64, 0, len(partial.Applied))
+		for _, r := range partial.Applied {
+			applied = append(applied, r.Source.Version)
+		}
+		log.ErrorContext(ctx, msg,
+			slog.Any("error", err),
+			slog.Any("applied_versions", applied),
+			slog.Int64("failed_version", partial.Failed.Source.Version),
+		)
+		return
+	}
+	log.ErrorContext(ctx, msg, slog.Any("error", err))
 }
