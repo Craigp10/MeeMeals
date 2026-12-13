@@ -49,6 +49,30 @@ func TestSlotsAreOrderedPerUser(t *testing.T) {
 	mustExec(t, db, `INSERT INTO meal_slots (user_id, name, position) VALUES ($1, 'Morning', 0)`, userTwo)
 }
 
+func TestCannotScheduleIntoAnotherUsersSlot(t *testing.T) {
+	db := freshMigratedDB(t)
+	userOne := seedUser(t, db, "sub-1", "craig")
+	userTwo := seedUser(t, db, "sub-2", "friend")
+
+	var slotID string
+	if err := db.QueryRow(
+		`INSERT INTO meal_slots (user_id, name, position) VALUES ($1, 'Morning', 0) RETURNING id`, userOne,
+	).Scan(&slotID); err != nil {
+		t.Fatalf("insert slot: %v", err)
+	}
+
+	var mealID string
+	if err := db.QueryRow(
+		`INSERT INTO meals (owner_id, title) VALUES ($1, 'Meal One') RETURNING id`, userTwo,
+	).Scan(&mealID); err != nil {
+		t.Fatalf("insert meal: %v", err)
+	}
+
+	mustFail(t, db,
+		`INSERT INTO scheduled_meals (user_id, scheduled_on, slot_id, meal_id, position) VALUES ($1, '2026-01-05', $2, $3, 0)`,
+		userTwo, slotID, mealID)
+}
+
 func TestScheduleIsIndexedByUserAndDate(t *testing.T) {
 	db := freshMigratedDB(t)
 
