@@ -26,3 +26,13 @@ The Go service in `api/` and its Postgres database run alongside the v1 services
 3. Check it: `curl localhost:8081/api/healthz` and `curl localhost:8081/api/readyz`.
 
 The API is on `localhost:8081` and Postgres on `localhost:5432` (change them with `API_PORT` / `POSTGRES_PORT` in `.env`). Data lives in the `postgres_data` volume; `docker compose down -v` deletes it.
+
+`docker compose up api` applies every pending migration before the service starts serving traffic — there is no flag or environment variable to skip this, so the API never serves against a schema it could not apply. A normal restart (`docker compose restart api`) is a no-op once the schema is current.
+
+To run migrations by hand against `DATABASE_URL`:
+
+- `api migrate up` — applies every pending migration; safe to run when already up to date.
+- `api migrate down` — rolls back exactly one step (the most recently applied migration).
+- `api migrate status` — lists every migration and whether it is applied or pending.
+
+For example, against the compose stack: `docker compose run --rm api migrate status`.

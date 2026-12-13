@@ -37,9 +37,16 @@ const pingTimeout = 10 * time.Second
 // is already up to date.
 func Up(ctx context.Context, databaseURL string, log *slog.Logger) error {
 	return withProvider(ctx, databaseURL, log, func(ctx context.Context, p *goose.Provider) error {
-		if _, err := p.Up(ctx); err != nil {
+		results, err := p.Up(ctx)
+		if err != nil {
 			log.DebugContext(ctx, "migrate up failed", slog.Any("error", err))
 			return fmt.Errorf("could not apply pending migrations")
+		}
+		for _, r := range results {
+			log.InfoContext(ctx, "migration applied",
+				slog.Int64("version", r.Source.Version),
+				slog.Duration("duration", r.Duration),
+			)
 		}
 		return nil
 	})
@@ -50,13 +57,18 @@ func Up(ctx context.Context, databaseURL string, log *slog.Logger) error {
 // success, not an error.
 func Down(ctx context.Context, databaseURL string, log *slog.Logger) error {
 	return withProvider(ctx, databaseURL, log, func(ctx context.Context, p *goose.Provider) error {
-		if _, err := p.Down(ctx); err != nil {
+		result, err := p.Down(ctx)
+		if err != nil {
 			if errors.Is(err, goose.ErrNoNextVersion) || errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}
 			log.DebugContext(ctx, "migrate down failed", slog.Any("error", err))
 			return fmt.Errorf("could not roll back the last migration")
 		}
+		log.InfoContext(ctx, "migration rolled back",
+			slog.Int64("version", result.Source.Version),
+			slog.Duration("duration", result.Duration),
+		)
 		return nil
 	})
 }
@@ -77,6 +89,45 @@ func Status(ctx context.Context, databaseURL string, log *slog.Logger) error {
 		}
 		return nil
 	})
+}
+
+// Version reports the database's current migration version — the highest
+// version applied, or 0 on an empty database.
+func Version(ctx context.Context, databaseURL string, log *slog.Logger) (int64, error) {
+	var version int64
+	err := withProvider(ctx, databaseURL, log, func(ctx context.Context, p *goose.Provider) error {
+		v, err := p.GetDBVersion(ctx)
+		if err != nil {
+			log.DebugContext(ctx, "migrate version failed", slog.Any("error", err))
+			return fmt.Errorf("could not read the migration version")
+		}
+		version = v
+		return nil
+	})
+	return version, err
+}
+
+// AppliedCount reports how many of the embedded migrations are currently
+// applied, counting goose.StateApplied entries from the provider's own
+// Status API. Tests use this — rather than counting rows in
+// goose_db_version directly — to confirm every migration on disk is applied
+// and none is pending, without depending on goose's internal bookkeeping.
+func AppliedCount(ctx context.Context, databaseURL string, log *slog.Logger) (int, error) {
+	var applied int
+	err := withProvider(ctx, databaseURL, log, func(ctx context.Context, p *goose.Provider) error {
+		statuses, err := p.Status(ctx)
+		if err != nil {
+			log.DebugContext(ctx, "migrate status failed", slog.Any("error", err))
+			return fmt.Errorf("could not read migration status")
+		}
+		for _, s := range statuses {
+			if s.State == goose.StateApplied {
+				applied++
+			}
+		}
+		return nil
+	})
+	return applied, err
 }
 
 // withProvider opens a connection to databaseURL, confirms it is reachable,

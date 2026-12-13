@@ -101,6 +101,12 @@ func serve(log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	// The service must not serve traffic against a schema it could not
+	// apply. There is no flag or environment variable to skip this.
+	if err := migrate.Up(ctx, cfg.DatabaseURL, log); err != nil {
+		return err
+	}
+
 	srv := server.New(log)
 	httpServer := &http.Server{
 		Addr:              net.JoinHostPort("", strconv.Itoa(cfg.Port)),
