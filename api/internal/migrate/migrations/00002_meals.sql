@@ -23,6 +23,8 @@ CREATE TABLE meal_ingredients (
     name     text NOT NULL,
     amount   numeric,
     unit     text,
+    -- Deferrable so a reorder can defer this constraint by name with
+    -- SET CONSTRAINTS; see ADR 002's Log, 2026-12-13.
     CONSTRAINT meal_ingredients_meal_id_position_key UNIQUE (meal_id, position) DEFERRABLE INITIALLY IMMEDIATE
 );
 
@@ -31,6 +33,8 @@ CREATE TABLE meal_steps (
     meal_id  uuid NOT NULL REFERENCES meals(id) ON DELETE CASCADE,
     position integer NOT NULL,
     body     text NOT NULL,
+    -- Deferrable so a reorder can defer this constraint by name with
+    -- SET CONSTRAINTS; see ADR 002's Log, 2026-12-13.
     CONSTRAINT meal_steps_meal_id_position_key UNIQUE (meal_id, position) DEFERRABLE INITIALLY IMMEDIATE
 );
 

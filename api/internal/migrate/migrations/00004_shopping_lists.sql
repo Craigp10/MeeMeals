@@ -8,7 +8,7 @@ CREATE TABLE shopping_lists (
     deleted_at  timestamptz,
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now(),
-    CHECK (end_date >= start_date)
+    CONSTRAINT shopping_lists_end_date_check CHECK (end_date >= start_date)
 );
 
 CREATE TABLE shopping_list_items (
@@ -22,6 +22,8 @@ CREATE TABLE shopping_list_items (
     deleted_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
+    -- Deferrable so a reorder can defer this constraint by name with
+    -- SET CONSTRAINTS; see ADR 002's Log, 2026-12-13.
     CONSTRAINT shopping_list_items_list_id_position_key UNIQUE (list_id, position) DEFERRABLE INITIALLY IMMEDIATE
 );
 
