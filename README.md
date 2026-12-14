@@ -17,7 +17,14 @@ Rebuild
 docker compose down -v --remove-orphans
 docker compose up --build
 
-## Running the new stack (Go API + Postgres)
+## Running the new stack (Go API + Postgres + web)
+
+`docker compose up --build` starts Postgres, the Go API and the web app (`http://localhost:5173`). Auth is a no-op for now, so there is no sign-in. The web app currently shows stub data until the meal, slot and calendar endpoints are wired (#40-#42).
+
+**v1 is deprecated.** The Express/Mongo/Redis stack and `client/` no longer start by default; use `docker compose --profile legacy up` to run them. They are removed in #46.
+
+To run the web app outside Docker: `cd web && cp .env.example .env && npm install && npm run dev`.
+
 
 The Go service in `api/` and its Postgres database run alongside the v1 services above, on ports that don't collide with them.
 
