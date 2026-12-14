@@ -74,3 +74,14 @@ func TestLoadReportsAllMissing(t *testing.T) {
 		}
 	}
 }
+
+func TestRequireDatabaseURL(t *testing.T) {
+	got, err := RequireDatabaseURL(func(string) string { return "  postgres://x  " })
+	if err != nil || got != "postgres://x" {
+		t.Fatalf("got %q, %v; want %q, nil", got, err, "postgres://x")
+	}
+	if _, err := RequireDatabaseURL(func(string) string { return " " }); err == nil ||
+		!strings.Contains(err.Error(), "DATABASE_URL is required") {
+		t.Fatalf("got %v; want an error naming DATABASE_URL", err)
+	}
+}

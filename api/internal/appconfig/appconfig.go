@@ -75,3 +75,15 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	return cfg, nil
 }
+
+// RequireDatabaseURL reads DATABASE_URL using getenv (normally os.Getenv),
+// trimmed of surrounding whitespace. It returns an error naming
+// DATABASE_URL when the value is blank. The migrate subcommand uses this
+// instead of Load so it does not also demand PORT and APP_ENV.
+func RequireDatabaseURL(getenv func(string) string) (string, error) {
+	v := strings.TrimSpace(getenv("DATABASE_URL"))
+	if v == "" {
+		return "", fmt.Errorf("DATABASE_URL is required")
+	}
+	return v, nil
+}
