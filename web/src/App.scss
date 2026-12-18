@@ -1,6 +1,91 @@
+/*
+ * Design tokens for the warm ("kitchen") palette.
+ * Declared once here because App.scss is imported a single time, from App.tsx.
+ * SCSS aliases for these live in style/colors.scss and are what components use.
+ */
+:root {
+  /* Brand */
+  --color-header-bg: #2a1f1a;
+  --color-header-fg: #fffbf5;
+  --color-primary: #b4532a;
+  --color-primary-hover: #8a3d1e;
+  --color-primary-tint: #fbe7dc;
+  --color-primary-border: #e8b79c;
+  --color-primary-dashed: #d9936f;
+
+  /* Surfaces */
+  --color-bg: #faf3ea;
+  --color-surface: #fffbf5;
+  --color-card: #ffffff;
+
+  /* Text */
+  --color-text: #2a1f1a;
+  --color-text-secondary: #5a4a40;
+  --color-text-muted: #75665c;
+  --color-text-status: #3a2d26;
+
+  /* Borders */
+  --color-border: #e2dcd0;
+  --color-border-strong: #cfc7b8;
+
+  /*
+   * Slot accents. Slots are user-defined, so these are numbered by position and
+   * cycle - never named after a meal. Six is the cycle length; a seventh slot
+   * reuses accent 1. Every pair is >= 4.5:1 on both its own background and the
+   * page background, so a slot stays readable however it is rendered.
+   */
+  --slot-accent-1-fg: #7a4a00;
+  --slot-accent-1-bg: #fbebc8;
+  --slot-accent-2-fg: #1f5a48;
+  --slot-accent-2-bg: #d7ebe2;
+  --slot-accent-3-fg: #7e2a4a;
+  --slot-accent-3-bg: #f5dce5;
+  --slot-accent-4-fg: #5a3f8c;
+  --slot-accent-4-bg: #eae2f4;
+  --slot-accent-5-fg: #1f4e79;
+  --slot-accent-5-bg: #d9e7f3;
+  --slot-accent-6-fg: #4f5a1f;
+  --slot-accent-6-bg: #e8edd0;
+
+  /* Effects - warm brown shadow tints instead of cool gray */
+  --shadow-card: 0 4px 12px rgba(42, 31, 26, 0.18);
+  --shadow-tint: rgba(42, 31, 26, 0.18);
+  --shadow-tint-strong: rgba(42, 31, 26, 0.22);
+  --shadow-tint-faint: rgba(42, 31, 26, 0.1);
+  --focus-ring: #1d4ed8;
+
+  /* Type & shape */
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --radius-card: 12px;
+  --radius-button: 9px;
+}
+
 body {
   margin: 0;
-  background: white;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+/* Blue focus ring is intentional: it stays legible against the warm palette. */
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .app {
