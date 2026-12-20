@@ -1,6 +1,6 @@
 @import "../../style/colors.scss";
 .selection-filter-wrapper {
-  background-color: $light-gray;
+  background-color: $surface;
   height: 120px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -8,19 +8,19 @@
   row-gap: 5px;
   column-gap: 5px;
   padding: 10px;
-  border: 1px solid $primary-blue;
+  border: 1px solid $border;
   .filterBtn {
     display: flex;
-    border-radius: 20px;
+    border-radius: $radius-button;
     align-items: center;
     justify-content: center;
-    background-color: $white;
+    background-color: $card;
   }
 
   .activeCate {
-    background-color: $primary-blue;
-    color: $white;
-    box-shadow: inset 100px 0 0 0 $primary-blue;
+    background-color: $primary;
+    color: $on-primary;
+    box-shadow: inset 100px 0 0 0 $primary;
     -webkit-transition: all ease 0.5s;
     -moz-transition: all ease 0.5s;
     transition: all ease 0.5s;
@@ -38,9 +38,25 @@
     grid-row: 2;
   }
 
+  /*
+   * Accents are assigned by position, never by slot name. The first child is
+   * #all and the last is the search wrapper, so slot N is :nth-child(N + 1);
+   * the cycle repeats every $slot-accent-count slots, which covers any number
+   * of user-defined slots.
+   */
+  @for $i from 1 through $slot-accent-count {
+    $accent: map-get($slot-accents, $i);
+    .filterBtn:not(#all):not(.activeCate):nth-child(#{$slot-accent-count}n + #{$i + 1}) {
+      color: nth($accent, 1);
+      background-color: nth($accent, 2);
+    }
+  }
+
   #search {
     border: none;
     font-size: 1.5rem;
+    /* The .glyphicon-search wrapper sets the icon font; don't inherit it. */
+    font-family: $font-body;
   }
 
   .glyphicon-search {
@@ -48,10 +64,10 @@
     grid-row: 3;
     padding: 0 10px;
     display: flex;
-    border-radius: 25px;
+    border-radius: $radius-button;
     align-items: center;
     justify-content: center;
-    background-color: $white;
+    background-color: $card;
   }
   .glyphicon-search span:hover {
     text-decoration: none;
