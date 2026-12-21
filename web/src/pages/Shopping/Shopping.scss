@@ -1,0 +1,23 @@
+@import "../../style/colors.scss";
+
+.shopping-page {
+  box-sizing: border-box; padding: 16px; max-width: 720px; margin: 0 auto;
+  &__header { display: flex; justify-content: space-between; align-items: center; gap: 12px; h2 { margin: 8px 0; } }
+  &__hint { color: $text-secondary; }
+  &__toggle { display: flex; gap: 6px; align-items: center; }
+}
+.list-cards { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.list-card { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: $card; border: 1px solid $border; border-radius: $radius-card; padding: 10px 14px;
+  a { display: flex; flex-direction: column; text-decoration: none; color: $text; flex: 1; span { color: $text-muted; font-size: 0.9rem; } }
+  &.is-archived { opacity: 0.7; } }
+.items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px;
+  &__row { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: $card; border: 1px solid $border; border-radius: $radius-button; padding: 6px 12px;
+    label { display: flex; align-items: center; gap: 12px; flex: 1; min-height: 44px; cursor: pointer; }
+    input[type="checkbox"] { width: 22px; height: 22px; accent-color: $primary; }
+    &.is-checked .items__text { text-decoration: line-through; color: $text-muted; } }
+  &__amount { color: $text-secondary; }
+  &__badge { margin-left: 8px; font-size: 0.75rem; border: 1px solid $border-strong; border-radius: 999px; padding: 0 8px; color: $text-muted; }
+  &__add { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 16px;
+    input { font: inherit; padding: 8px 10px; min-height: 40px; box-sizing: border-box; border: 1px solid $border-strong; border-radius: $radius-button; flex: 1 1 160px; background: $card; color: $text; } }
+  &__small { flex: 0 0 80px !important; }
+}

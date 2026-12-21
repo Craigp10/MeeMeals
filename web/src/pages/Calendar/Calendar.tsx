@@ -1,331 +1,323 @@
-import React, { FC, useState, useEffect, useContext } from "react";
-import "./scss/compiled.scss";
-import apis from "../../api";
-import { useSlots } from "../../slots";
-import MealDrop from "../../components/MealDrop/MealDrop";
-import FilterSelection from "../../components/SelectionFilter/SelectionFilter";
-import DateSelector from "../../components/DateSelector/DateSelector";
+import { useMemo, useState, type DragEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import SaveLoader from "../../components/SavingLoader/SavingLoader";
-import MealSelection from "../../components/MealsSelection/MealsSelection";
-import { userContext, windowSizeContext } from "../../App";
+import * as api from "../../api";
+import type { Meal, ScheduledMeal, Slot } from "../../api";
+import { slotAccentClass, useSlots } from "../../slots";
+import { useApiMutation } from "../../hooks";
+import { daysInRange, ISO, rangeLabel, shiftAnchor, visibleRange, type ViewMode } from "../../lib/dates";
+import { Skeleton } from "../../components/feedback/Skeleton";
+import { EmptyState, QueryError } from "../../components/feedback/EmptyState";
+import { errorMessage } from "../../components/feedback/errors";
+import { GenerateListDialog } from "../../components/ShoppingGenerate/GenerateListDialog";
+import { Link } from "react-router-dom";
+import "./Calendar.scss";
 
-const SAVING_STATUSES = {
-  initialize: "",
-  pending: "pending",
-  success: "success",
-  error: "error",
-};
+// What is currently "picked up": a library meal to add, or a planned meal to move.
+type Held = { kind: "meal"; meal: Meal } | { kind: "row"; row: ScheduledMeal; name: string };
+type Target = { date: string; slot_id: string; index?: number };
 
-type mealTime = {
-  slotId: string;
-  mealTime: string;
-  mealId: string;
-};
-
-type meal = {
-  category: string;
-  date_created: string;
-  description: string;
-  display_name: string;
-  ingredients: string[];
-  instructions: string[];
-  isActive: boolean;
-  tags: string[];
-  _id: string;
-};
-
-type activeMeal = {
-  isActive: boolean;
-  activeMealID: string;
-};
-
-type saveObj = {
-  saving: boolean;
-  status: string;
-};
-
-interface User {
-  id: string;
-  username: string;
-  email: string;
-}
-
-const EMPTY_MEAL: meal = {
-  category: "",
-  date_created: "",
-  description: "",
-  display_name: "",
-  ingredients: [""],
-  instructions: [""],
-  isActive: false,
-  tags: [""],
-  _id: "",
-};
+const DRAG_TYPE = "application/x-meemeals";
+const cellKey = (date: string, slotId: string) => `${date}|${slotId}`;
 
 const Calendar = () => {
-  const [activeDate, setActiveDate] = useState<string>(
-    dayjs().format("M/D/YYYY")
-  );
-  const { slots } = useSlots();
-  const [mealTimes, setMealTimes] = useState<mealTime[]>([]);
-  const emptyMealTimes = (): mealTime[] =>
-    slots.map((slot) => ({ slotId: slot.id, mealTime: slot.name, mealId: "" }));
-  const [meals, setMeals] = useState<meal[]>([]);
-  const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  const [searchFilter, setSearchFilter] = useState<string>("");
-  const [activeMeal, setActiveMeal] = useState<activeMeal>({
-    isActive: false,
-    activeMealID: "",
-  });
-  const [allowSave, setAllowSave] = useState<boolean>(false);
-  const [saveObject, setSaveObject] = useState<saveObj>({
-    saving: false,
-    status: SAVING_STATUSES.initialize,
-  });
-  const [showSelection, setShowSelection] = useState<boolean>(false);
-  const user = useContext<User>(userContext);
-  const windowSize = useContext(windowSizeContext);
-  const isMobileView = windowSize.width <= 768 ? true : false;
+  const [mode, setMode] = useState<ViewMode>("week");
+  const [anchor, setAnchor] = useState(dayjs().format(ISO));
+  const [held, setHeld] = useState<Held | null>(null);
+  const [search, setSearch] = useState("");
+  const [listDialog, setListDialog] = useState(false);
 
-  const handleMealClick = (mealId: string) => {
-    //Handles clicking a meal from the scroll wheel
-    if (mealId == activeMeal.activeMealID) {
-      setActiveMeal({
-        isActive: false,
-        activeMealID: "",
-      });
-    } else {
-      setActiveMeal({
-        isActive: true,
-        activeMealID: mealId,
-      });
+  const { from, to } = visibleRange(mode, anchor);
+  const days = useMemo(() => daysInRange(from, to), [from, to]);
+
+  const { slots, isPending: slotsPending, isError: slotsError, error: slotsErr, refetch: refetchSlots } = useSlots();
+  const meals = useQuery({ queryKey: ["meals"], queryFn: async () => (await api.listMeals()).data });
+  // One request for the whole visible range, whatever the view.
+  const schedule = useQuery({ queryKey: ["schedule", from, to], queryFn: async () => (await api.getSchedule(from, to)).data });
+
+  const mealsById = useMemo(() => new Map((meals.data ?? []).map((m) => [m.id, m])), [meals.data]);
+  const cells = useMemo(() => {
+    const map = new Map<string, ScheduledMeal[]>();
+    for (const row of schedule.data ?? []) {
+      const k = cellKey(row.date, row.slot_id);
+      map.set(k, [...(map.get(k) ?? []), row]);
     }
+    return map;
+  }, [schedule.data]);
+
+  const add = useApiMutation<{ mealId: string; target: Target }, unknown>({
+    mutationFn: ({ mealId, target }) => api.addScheduledMeal(target.date, target.slot_id, mealId, target.index),
+    invalidate: [["schedule"], ["slot-usage"], ["meal-usage"]],
+    onSuccess: () => setHeld(null),
+  });
+  const move = useApiMutation<{ row: ScheduledMeal; target: Target }, unknown>({
+    mutationFn: ({ row, target }) => api.moveScheduledMeal({ date: row.date, slot_id: row.slot_id, position: row.position }, target),
+    invalidate: [["schedule"]],
+    onSuccess: () => setHeld(null),
+  });
+  const remove = useApiMutation<ScheduledMeal, unknown>({
+    mutationFn: (row) => api.removeScheduledMeal({ date: row.date, slot_id: row.slot_id, position: row.position }),
+    invalidate: [["schedule"], ["slot-usage"], ["meal-usage"]],
+    success: "Removed from the calendar.",
+  });
+
+  const place = (target: Target) => {
+    if (!held) return;
+    if (held.kind === "meal") add.mutate({ mealId: held.meal.id, target });
+    else move.mutate({ row: held.row, target });
   };
 
-  const handleMealRemoveClick = (index: number) => {
-    //Handles removing a meal from one of the meal times
-    const updateMealTimes: mealTime[] = mealTimes;
-    updateMealTimes[index].mealId = "";
-    setMealTimes([...updateMealTimes]);
-    handleSave();
+  const onDragStart = (e: DragEvent, payload: { kind: "meal"; mealId: string } | { kind: "row"; row: ScheduledMeal }) => {
+    e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(payload));
+    e.dataTransfer.effectAllowed = "move";
+  };
+  const onDrop = (e: DragEvent, target: Target) => {
+    const raw = e.dataTransfer.getData(DRAG_TYPE);
+    if (!raw) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const payload = JSON.parse(raw);
+    if (payload.kind === "meal") add.mutate({ mealId: payload.mealId, target });
+    else move.mutate({ row: payload.row, target });
   };
 
-  const handleMealDropClick = (index: number) => {
-    //Handles when user is 'dropping' a meal on to one of the meal times
-    const updateMealTimes = mealTimes;
-    updateMealTimes[index].mealId = meals.filter(
-      (meal_: meal) => meal_._id == activeMeal.activeMealID
-    )[0]._id;
+  const trayMeals = (meals.data ?? []).filter((m) => m.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const busy = add.isPending || move.isPending || remove.isPending;
 
-    setActiveMeal({
-      isActive: false,
-      activeMealID: "",
-    });
-    setMealTimes([...updateMealTimes]);
-    handleSave();
-  };
+  const cellProps = (date: string, slot: Slot, compact: boolean) => ({
+    date,
+    slot,
+    compact,
+    rows: cells.get(cellKey(date, slot.id)) ?? [],
+    mealsById,
+    meals: meals.data ?? [],
+    held,
+    busy,
+    onPlace: place,
+    onDropAt: onDrop,
+    onDragRow: (e: DragEvent, row: ScheduledMeal) => onDragStart(e, { kind: "row", row }),
+    onPickUp: (row: ScheduledMeal, name: string) => setHeld({ kind: "row", row, name }),
+    onAdd: (mealId: string, index?: number) => add.mutate({ mealId, target: { date, slot_id: slot.id, index } }),
+    onMoveWithin: (row: ScheduledMeal, index: number) => move.mutate({ row, target: { date: row.date, slot_id: row.slot_id, index } }),
+    onRemove: (row: ScheduledMeal) => remove.mutate(row),
+  });
 
-  const handleSave = () => {
-    setSaveObject({
-      saving: true,
-      status: SAVING_STATUSES.pending,
-    });
-  };
-
-  useEffect(() => {
-    //On mount, pull meals for current user
-    const setMealsFunc = async () =>
-      await apis
-        .getUserMeals({ user_id: user.id })
-        .then((resp) => setMeals(resp.data.meals))
-        .catch((err) => {
-          console.log(err);
-          setMeals([]);
-        });
-    setMealsFunc();
-  }, []);
-
-  useEffect(() => {
-    if (allowSave) {
-      //avoids saving with empty meal times
-      const changes: Record<string, string> = {};
-      mealTimes.forEach((mt) => {
-        changes[mt.slotId] = mt.mealId;
-      });
-
-      const saveChanges = async () =>
-        await apis
-          .saveCalendarChanges({
-            date: activeDate,
-            user_id: user.id,
-            changes,
-          })
-          .then((resp) => {
-            setSaveObject({
-              ...{
-                saving: saveObject.saving,
-                status: SAVING_STATUSES.success,
-              },
-            });
-          })
-          .catch((err) => {
-            console.log(err);
-            setSaveObject({
-              ...{
-                saving: saveObject.saving,
-                status: SAVING_STATUSES.error,
-              },
-            });
-          });
-
-      saveChanges();
-    }
-  }, [mealTimes]);
-
-  const handleActiveDateChange = async (newActiveDate: string) => {
-    setAllowSave(false);
-    setActiveDate(newActiveDate);
-  };
-
-  useEffect(() => {
-    //Remove ability to save and pull new dates data
-    const getDateMealsFunc = async () =>
-      await apis
-        .getDateMeals({
-          date: activeDate,
-          user_id: user.id,
-        })
-        .then((resp) => {
-          const schedule = resp.data.data;
-          const activeMealTimes = emptyMealTimes();
-          if (resp.status == 200) {
-            activeMealTimes.forEach((mt) => {
-              mt.mealId = schedule?.[mt.slotId] ?? "";
-            });
-          }
-          setMealTimes([...activeMealTimes]);
-          setAllowSave(true);
-        });
-
-    if (slots.length) getDateMealsFunc();
-  }, [activeDate, slots]);
-
-  useEffect(() => {
-    //Timer to update displayed saving status to user
-    const timer = setTimeout(() => {
-      const status = saveObject.status;
-
-      setSaveObject({
-        saving: ["success", "error", ""].includes(status) ? false : true,
-        status,
-      });
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [saveObject.status]);
+  const loading = slotsPending || meals.isPending || schedule.isPending;
+  const failed = slotsError ? slotsErr : meals.isError ? meals.error : schedule.isError ? schedule.error : null;
 
   return (
-    <div className="calendar-wrapper">
-      <div className="calendar__board">
-        <div className="calendar__board__dates">
-          <DateSelector
-            activeDate={activeDate}
-            handleActiveDateChange={handleActiveDateChange}
-            isMobileView={windowSize.width < 768 ? true : false}
-          />
+    <div className="calendar-page">
+      <header className="calendar-page__header">
+        <div className="calendar-page__views" role="group" aria-label="Calendar view">
+          {(["day", "week", "month"] as ViewMode[]).map((m) => (
+            <button key={m} type="button" className={`btn btn--small${mode === m ? " btn--primary" : ""}`} aria-pressed={mode === m} onClick={() => setMode(m)}>
+              {m[0].toUpperCase() + m.slice(1)}
+            </button>
+          ))}
         </div>
-        <div className="calendar__board__planner">
-          {!isMobileView ? (
-            <div className="calendar__planner-saver">
-              {
-                saveObject.status == "" ? null : saveObject.status ==
-                  "error" ? (
-                  <p
-                    style={{
-                      color: "red",
-                      fontStyle: "italic",
-                      fontSize: "1.2rem",
-                    }}
-                  >
-                    Error saving changes
-                  </p>
-                ) : null
-                // <SaveLoader removed for now until I can refactor the save timeout logic
-                //   saving={saveObject.saving}
-                //   status={saveObject.status}
-                //   setSaveObject={setSaveObject}
-                // />
-              }
-            </div>
-          ) : null}
-          <div className="calendar__planner-content">
-            {mealTimes.map((meal, index) => {
-              return (
-                <div className="calendar__planner-meal" key={index}>
-                  <label>{meal.mealTime}</label>
-                  <div className="calendar__planner__meal-mealdrop">
-                    <MealDrop
-                      meals={meals}
-                      meal={
-                        meals.filter((meal_) => meal_._id == meal.mealId)
-                          .length == 0
-                          ? EMPTY_MEAL
-                          : meals.filter((meal_) => meal_._id == meal.mealId)[0]
-                      }
-                      activeMealIsActive={activeMeal.isActive}
-                      mealClickCallback={handleMealDropClick}
-                      index={index}
-                      removeMeal={handleMealRemoveClick}
-                      handleMealDropSelect={(mealID: string, idx: number) => {
-                        const updateMealTimes = mealTimes;
-                        updateMealTimes[idx].mealId = meals.filter(
-                          (meal_: meal) => meal_._id == mealID
-                        )[0]._id;
-                        setMealTimes([...updateMealTimes]);
-                      }}
-                      isMobileView={isMobileView}
-                    />
-                  </div>
-                </div>
-              );
-            })}
+        <div className="calendar-page__nav">
+          <button type="button" className="btn btn--small" aria-label={`Previous ${mode}`} onClick={() => setAnchor(shiftAnchor(mode, anchor, -1))}>
+            ‹
+          </button>
+          <button type="button" className="btn btn--small" onClick={() => setAnchor(dayjs().format(ISO))}>
+            Today
+          </button>
+          <button type="button" className="btn btn--small" aria-label={`Next ${mode}`} onClick={() => setAnchor(shiftAnchor(mode, anchor, 1))}>
+            ›
+          </button>
+          <h2 className="calendar-page__label">{rangeLabel(mode, anchor)}</h2>
+        </div>
+        <div className="calendar-page__lists">
+          <button type="button" className="btn btn--small btn--primary" onClick={() => setListDialog(true)}>
+            Shopping list
+          </button>
+          <Link className="btn btn--small" to="/shopping">
+            My lists
+          </Link>
+        </div>
+      </header>
+
+      {held ? (
+        <div className="calendar-page__held" role="status">
+          <span>
+            {held.kind === "meal" ? "Adding" : "Moving"} <strong>{held.kind === "meal" ? held.meal.name : held.name}</strong> — choose “Place here” on a day and slot.
+          </span>
+          <button type="button" className="btn btn--small" onClick={() => setHeld(null)}>
+            Cancel
+          </button>
+        </div>
+      ) : null}
+
+      {loading ? (
+        <Skeleton rows={5} height={70} />
+      ) : failed ? (
+        <QueryError
+          message={errorMessage(failed)}
+          onRetry={() => {
+            refetchSlots();
+            meals.refetch();
+            schedule.refetch();
+          }}
+        />
+      ) : slots.length === 0 ? (
+        <EmptyState title="Set up your slots first">
+          The calendar plans meals into your own slots. <Link to="/slots">Add your slots</Link> to get started.
+        </EmptyState>
+      ) : (
+        <div className="calendar-page__body">
+          <div className={`calendar-grid calendar-grid--${mode}`}>
+            {mode === "day" ? (
+              slots.map((slot) => (
+                <section key={slot.id} className={`slot-row ${slotAccentClass(slot.position)}`}>
+                  <h3>{slot.name}</h3>
+                  <SlotCell {...cellProps(days[0], slot, false)} />
+                </section>
+              ))
+            ) : mode === "week" ? (
+              days.map((d) => (
+                <section key={d} className="day-col">
+                  <h3 className={d === dayjs().format(ISO) ? "is-today" : ""}>
+                    <button type="button" className="linklike" onClick={() => { setAnchor(d); setMode("day"); }}>
+                      {dayjs(d).format("ddd D")}
+                    </button>
+                  </h3>
+                  {slots.map((slot) => (
+                    <div key={slot.id} className={`slot-block ${slotAccentClass(slot.position)}`}>
+                      <h4>{slot.name}</h4>
+                      <SlotCell {...cellProps(d, slot, false)} />
+                    </div>
+                  ))}
+                </section>
+              ))
+            ) : (
+              days.map((d) => (
+                <section key={d} className={`month-day${dayjs(d).month() !== dayjs(anchor).month() ? " is-outside" : ""}`}>
+                  <h3 className={d === dayjs().format(ISO) ? "is-today" : ""}>
+                    <button type="button" className="linklike" aria-label={`Open ${dayjs(d).format("MMMM D")}`} onClick={() => { setAnchor(d); setMode("day"); }}>
+                      {dayjs(d).format("D")}
+                    </button>
+                  </h3>
+                  {slots.map((slot) => (
+                    <div key={slot.id} className={`slot-block slot-block--compact ${slotAccentClass(slot.position)}`}>
+                      <SlotCell {...cellProps(d, slot, true)} />
+                    </div>
+                  ))}
+                </section>
+              ))
+            )}
           </div>
+
+          <aside className="tray" aria-label="Your meals">
+            <h3>Your meals</h3>
+            <input type="search" aria-label="Search your meals" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
+            {(meals.data ?? []).length === 0 ? (
+              <p className="tray__empty">
+                No meals yet. <Link to="/meals">Create one</Link>.
+              </p>
+            ) : (
+              <ul>
+                {trayMeals.map((m) => (
+                  <li key={m.id}>
+                    <button
+                      type="button"
+                      className={`tray__meal${held?.kind === "meal" && held.meal.id === m.id ? " is-held" : ""}`}
+                      draggable
+                      aria-pressed={held?.kind === "meal" && held.meal.id === m.id}
+                      onDragStart={(e) => onDragStart(e, { kind: "meal", mealId: m.id })}
+                      onClick={() => setHeld(held?.kind === "meal" && held.meal.id === m.id ? null : { kind: "meal", meal: m })}
+                    >
+                      {m.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </aside>
         </div>
-      </div>
-      <div className="calendar-content__selection">
-        {!isMobileView ? (
-          <>
-            <FilterSelection
-              setSearchFilter={setSearchFilter}
-              searchFilter={searchFilter}
-              setCategoryFilter={setCategoryFilter}
-              categoryFilter={categoryFilter}
-            />
-            <MealSelection
-              meals={meals}
-              handleMealClick={handleMealClick}
-              activeMeal={activeMeal.isActive}
-              showSelection={true}
-              categoryFilter={categoryFilter}
-              searchFilter={searchFilter}
-              isMobileView={isMobileView}
-            />
-          </>
-        ) : isMobileView && showSelection ? (
-          <>
-            <MealSelection
-              meals={meals}
-              handleMealClick={handleMealClick}
-              activeMeal={activeMeal.isActive}
-              showSelection={true}
-              categoryFilter={categoryFilter}
-              searchFilter={searchFilter}
-              isMobileView={isMobileView}
-            />
-          </>
-        ) : null}
-      </div>
+      )}
+
+      {listDialog ? <GenerateListDialog defaultFrom={visibleRange("week", anchor).from} defaultTo={visibleRange("week", anchor).to} onClose={() => setListDialog(false)} /> : null}
+    </div>
+  );
+};
+
+type CellProps = {
+  date: string;
+  slot: Slot;
+  compact: boolean;
+  rows: ScheduledMeal[];
+  mealsById: Map<string, Meal>;
+  meals: Meal[];
+  held: Held | null;
+  busy: boolean;
+  onPlace: (target: Target) => void;
+  onDropAt: (e: DragEvent, target: Target) => void;
+  onDragRow: (e: DragEvent, row: ScheduledMeal) => void;
+  onPickUp: (row: ScheduledMeal, name: string) => void;
+  onAdd: (mealId: string) => void;
+  onMoveWithin: (row: ScheduledMeal, index: number) => void;
+  onRemove: (row: ScheduledMeal) => void;
+};
+
+// The meals planned in one slot on one day. A drop target, with click-to-place
+// and a picker so it also works without dragging.
+const SlotCell = ({ date, slot, compact, rows, mealsById, meals, held, busy, onPlace, onDropAt, onDragRow, onPickUp, onAdd, onMoveWithin, onRemove }: CellProps) => {
+  const label = `${slot.name} on ${dayjs(date).format("MMM D")}`;
+  const allowDrop = (e: DragEvent) => e.dataTransfer.types.includes(DRAG_TYPE) && e.preventDefault();
+
+  return (
+    <div className="cell" data-testid={`cell-${date}-${slot.id}`} onDragOver={allowDrop} onDrop={(e) => onDropAt(e, { date, slot_id: slot.id })}>
+      <ul className="cell__rows">
+        {rows.map((row, idx) => {
+          const name = mealsById.get(row.meal_id)?.name ?? "…";
+          return (
+            <li key={row.position} className="cell__row" draggable onDragStart={(e) => onDragRow(e, row)} onDragOver={allowDrop} onDrop={(e) => onDropAt(e, { date, slot_id: slot.id, index: idx })}>
+              <span className="cell__name" title={name}>
+                {name}
+              </span>
+              <span className="cell__btns">
+                {!compact ? (
+                  <>
+                    <button type="button" aria-label={`Move ${name} up in ${label}`} disabled={idx === 0 || busy} onClick={() => onMoveWithin(row, idx - 1)}>
+                      ↑
+                    </button>
+                    <button type="button" aria-label={`Move ${name} down in ${label}`} disabled={idx === rows.length - 1 || busy} onClick={() => onMoveWithin(row, idx + 1)}>
+                      ↓
+                    </button>
+                    <button type="button" aria-label={`Move ${name} to another day or slot`} onClick={() => onPickUp(row, name)}>
+                      ⇄
+                    </button>
+                  </>
+                ) : null}
+                <button type="button" aria-label={`Remove ${name} from ${label}`} disabled={busy} onClick={() => onRemove(row)}>
+                  ✕
+                </button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {held ? (
+        <button type="button" className="cell__place" disabled={busy} aria-label={`Place here: ${label}`} onClick={() => onPlace({ date, slot_id: slot.id })}>
+          {compact ? "+" : "Place here"}
+        </button>
+      ) : null}
+      {!compact && !held ? (
+        <select
+          className="cell__add"
+          aria-label={`Add a meal to ${label}`}
+          value=""
+          disabled={busy || meals.length === 0}
+          onChange={(e) => e.target.value && onAdd(e.target.value)}
+        >
+          <option value="">+ Add meal</option>
+          {meals.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      ) : null}
     </div>
   );
 };

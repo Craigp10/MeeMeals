@@ -1,0 +1,15 @@
+@import "../../style/colors.scss";
+
+.slots-page {
+  box-sizing: border-box; padding: 16px; max-width: 640px; margin: 0 auto;
+  &__intro { color: $text-secondary; }
+  &__new { display: flex; gap: 8px; margin: 12px 0;
+    input { flex: 1; font: inherit; padding: 8px 12px; min-height: 40px; border: 1px solid $border-strong; border-radius: $radius-button; background: $card; color: $text; } }
+}
+.slots-list {
+  list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px;
+  &__item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: $radius-card; background: var(--accent-bg); color: var(--accent-fg); }
+  &__name { font-weight: 600; font-size: 1.1rem; }
+  &__actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  &__rename { display: flex; gap: 6px; width: 100%; input { flex: 1; font: inherit; padding: 6px 10px; min-height: 36px; border-radius: $radius-button; border: 1px solid $border-strong; } }
+}

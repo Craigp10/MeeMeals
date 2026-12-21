@@ -6,8 +6,12 @@ import Dashboard from "./pages/Dashboard/Dashboard";
 import Home from "./pages/Homepage/Homepage";
 import Meals from "./pages/Meals/Meals";
 import Calendar from "./pages/Calendar/Calendar";
+import Slots from "./pages/Slots/Slots";
+import ShoppingLists from "./pages/Shopping/ShoppingLists";
+import ShoppingListPage from "./pages/Shopping/ShoppingListPage";
 import "./App.scss";
-import apis from "./api";
+import * as apis from "./api";
+import { ToastProvider } from "./components/feedback/Toast";
 
 function getWindowDimensions(): windowSize {
   const { innerWidth: width, innerHeight: height } = window;
@@ -59,6 +63,9 @@ const Shell = () => {
                 <Route index element={<Home />} />
                 <Route path="meals" element={<Meals />} />
                 <Route path="calendar" element={<Calendar />} />
+                <Route path="slots" element={<Slots />} />
+                <Route path="shopping" element={<ShoppingLists />} />
+                <Route path="shopping/:id" element={<ShoppingListPage />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
             </Routes>
@@ -71,9 +78,11 @@ const Shell = () => {
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <BrowserRouter>
-      <Shell />
-    </BrowserRouter>
+    <ToastProvider>
+      <BrowserRouter>
+        <Shell />
+      </BrowserRouter>
+    </ToastProvider>
   </QueryClientProvider>
 );
 

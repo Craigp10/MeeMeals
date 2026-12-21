@@ -47,6 +47,16 @@ const NavigationBar = (props: Props) => {
               Calendar
             </Link>
           </li>
+          <li>
+            <Link className="navigationbar__linklist-link" to="/shopping">
+              Shopping
+            </Link>
+          </li>
+          <li>
+            <Link className="navigationbar__linklist-link" to="/slots">
+              Slots
+            </Link>
+          </li>
         </React.Fragment>
       </ul>
     </div>

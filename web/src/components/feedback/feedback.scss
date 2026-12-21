@@ -1,0 +1,55 @@
+@import "../../style/colors.scss";
+
+.btn {
+  font: inherit;
+  padding: 8px 14px;
+  min-height: 40px;
+  border: 1px solid $border-strong;
+  border-radius: $radius-button;
+  background: $card;
+  color: $text;
+  cursor: pointer;
+  &:hover:not(:disabled) { background: $primary-tint; }
+  &:disabled { opacity: 0.6; cursor: default; }
+}
+.btn--primary { background: $primary; border-color: $primary; color: $on-primary; &:hover:not(:disabled) { background: $primary-hover; } }
+.btn--danger { background: #9b1c1c; border-color: #9b1c1c; color: #fff; &:hover:not(:disabled) { background: #7a1414; } }
+.btn--small { padding: 4px 9px; min-height: 32px; font-size: 0.9rem; }
+
+.field-error { color: #9b1c1c; margin: 6px 0; }
+
+.toasts {
+  position: fixed; right: 16px; bottom: 16px; left: 16px; z-index: 300;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none;
+}
+.toast {
+  pointer-events: auto; display: flex; gap: 12px; align-items: center; max-width: 420px;
+  padding: 10px 14px; border-radius: $radius-button; box-shadow: $shadow-card; background: $header-bg; color: $header-fg;
+  button { background: none; border: 0; color: inherit; font-size: 1.3rem; cursor: pointer; }
+  &--error { background: #7a1414; }
+}
+
+.dialog-backdrop {
+  position: fixed; inset: 0; z-index: 200; background: $shadow-tint-strong;
+  display: flex; align-items: flex-start; justify-content: center; overflow: auto; padding: 24px 12px;
+}
+.dialog {
+  background: $card; color: $text; border-radius: $radius-card; box-shadow: $shadow-card;
+  width: 100%; max-width: 440px; padding: 20px; box-sizing: border-box;
+  &--wide { max-width: 720px; }
+  &__title { margin: 0 0 12px; }
+  &__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+}
+
+.skeletons { display: flex; flex-direction: column; gap: 10px; padding: 8px 0; }
+.skeleton {
+  border-radius: $radius-card; background: linear-gradient(90deg, $border 25%, $surface 50%, $border 75%);
+  background-size: 200% 100%; animation: shimmer 1.2s infinite linear;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+.empty-state {
+  text-align: center; padding: 32px 16px; color: $text-secondary;
+  border: 2px dashed $primary-dashed; border-radius: $radius-card; margin: 16px 0;
+  &--error { border-style: solid; border-color: #c98a8a; }
+}

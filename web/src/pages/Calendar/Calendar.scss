@@ -1,0 +1,44 @@
+@import "../../style/colors.scss";
+
+.linklike { background: none; border: 0; font: inherit; color: inherit; cursor: pointer; padding: 0; text-decoration: underline; }
+
+.calendar-page {
+  box-sizing: border-box; padding: 12px; max-width: 1600px; margin: 0 auto;
+  &__header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+  &__views, &__nav, &__lists { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  &__lists a { text-decoration: none; display: inline-flex; align-items: center; }
+  &__label { margin: 0 0 0 8px; font-size: 1.15rem; }
+  &__held { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 10px 0; padding: 8px 12px; border-radius: $radius-button; background: $primary-tint; border: 1px dashed $primary-dashed; }
+  &__body { display: flex; flex-direction: column-reverse; gap: 12px; margin-top: 12px; @media (min-width: 900px) { flex-direction: row; align-items: flex-start; } }
+}
+
+.calendar-grid {
+  flex: 1; min-width: 0;
+  &--day { display: flex; flex-direction: column; gap: 10px; }
+  &--week { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(180px, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+  &--month { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); gap: 4px; overflow-x: auto; }
+}
+.slot-row { padding: 10px; border-radius: $radius-card; background: $surface; border: 1px solid $border; h3 { margin: 0 0 6px; color: var(--accent-fg); } }
+.day-col, .month-day { background: $surface; border: 1px solid $border; border-radius: $radius-card; padding: 8px; min-width: 0;
+  > h3 { margin: 0 0 6px; font-size: 1rem; &.is-today { color: $primary; } } }
+.month-day { padding: 4px; &.is-outside { opacity: 0.55; } > h3 { font-size: 0.9rem; } }
+.slot-block { background: var(--accent-bg); color: var(--accent-fg); border-radius: $radius-button; padding: 6px; margin-bottom: 6px;
+  h4 { margin: 0 0 4px; font-size: 0.85rem; font-family: $font-body; }
+  &--compact { padding: 2px 4px; margin-bottom: 3px; } }
+
+.cell { display: flex; flex-direction: column; gap: 4px; min-height: 28px;
+  &__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  &__row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 4px; background: $card; color: $text; border-radius: 6px; padding: 3px 6px; cursor: grab; border: 1px solid $border; }
+  &__name { flex: 1 1 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-size: 0.9rem; }
+  &__btns { display: inline-flex; gap: 2px; flex-shrink: 0; button { background: none; border: 0; cursor: pointer; color: $text-secondary; padding: 4px 6px; min-width: 28px; min-height: 28px; font-size: 0.95rem; &:disabled { opacity: 0.35; cursor: default; } } }
+  &__place { font: inherit; min-height: 32px; border: 2px dashed $primary-dashed; background: $primary-tint; color: $text; border-radius: 6px; cursor: pointer; }
+  &__add { font: inherit; min-height: 34px; border: 1px dashed $primary-dashed; background: transparent; color: inherit; border-radius: 6px; }
+}
+
+.tray { background: $surface; border: 1px solid $border; border-radius: $radius-card; padding: 10px; box-sizing: border-box; width: 100%; @media (min-width: 900px) { width: 240px; flex-shrink: 0; position: sticky; top: 8px; }
+  h3 { margin: 0 0 6px; }
+  input { font: inherit; width: 100%; box-sizing: border-box; padding: 6px 10px; min-height: 36px; border: 1px solid $border-strong; border-radius: $radius-button; margin-bottom: 8px; }
+  ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 220px; overflow-y: auto; @media (min-width: 900px) { flex-direction: column; flex-wrap: nowrap; max-height: 60vh; } }
+  &__meal { font: inherit; text-align: left; width: 100%; padding: 6px 10px; min-height: 36px; border-radius: $radius-button; border: 1px solid $primary-border; background: $card; color: $text; cursor: grab; &.is-held { background: $primary; color: $on-primary; border-color: $primary; } }
+  &__empty { color: $text-muted; }
+}
