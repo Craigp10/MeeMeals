@@ -94,3 +94,13 @@ a:focus-visible {
   overflow: auto;
   font-size: 14px;
 }
+
+/* Slot accents: .slot-accent-N sets --accent-fg / --accent-bg for the slot at
+   position N, cycling after $slot-accent-count. Components read the two vars. */
+@import "./style/colors.scss";
+@for $i from 1 through $slot-accent-count {
+  .slot-accent-#{$i} {
+    --accent-fg: #{nth(map-get($slot-accents, $i), 1)};
+    --accent-bg: #{nth(map-get($slot-accents, $i), 2)};
+  }
+}

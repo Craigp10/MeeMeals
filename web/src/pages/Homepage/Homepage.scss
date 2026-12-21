@@ -1,0 +1,9 @@
+@import "../../style/colors.scss";
+
+.home-page { box-sizing: border-box; padding: 16px; max-width: 1400px; margin: 0 auto; overflow-x: auto; }
+.home-grid { display: grid; gap: 6px; min-width: 760px;
+  &__day { text-align: center; font-weight: 600; padding: 6px; }
+  &__slot { align-self: stretch; display: flex; align-items: center; padding: 6px 10px; border-radius: $radius-button; background: var(--accent-bg); color: var(--accent-fg); font-weight: 600; }
+  &__cell { display: flex; flex-direction: column; gap: 4px; min-height: 40px; padding: 4px; background: $surface; border: 1px solid $border; border-radius: $radius-button; }
+  &__meal { background: $card; border: 1px solid $border; border-radius: 6px; padding: 2px 6px; font-size: 0.9rem; }
+}

@@ -1,5 +1,7 @@
 import { useState, useContext } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
+import { ErrorBoundary } from "../../components/feedback/ErrorBoundary";
+import { DevPanel } from "../../components/DevPanel/DevPanel";
 import NavigationBar from "../../components/NavigationBar/NavigationBar";
 import TopBar from "../../components/TopBar/TopBar";
 import "./scss/compiled.scss";
@@ -8,6 +10,7 @@ import { userContext } from "../../App";
 const Dashboard = () => {
   const [show, setShow] = useState(false);
   const user = useContext(userContext);
+  const location = useLocation();
 
   return (
     <div className="dashboard-wrapper">
@@ -19,7 +22,10 @@ const Dashboard = () => {
           <NavigationBar show={show} setShow={setShow} />
         </div>
         <div className="dashboard__content-inner">
-          <Outlet />
+          <ErrorBoundary resetKey={location.pathname}>
+            <Outlet />
+          </ErrorBoundary>
+          <DevPanel />
         </div>
       </div>
     </div>
