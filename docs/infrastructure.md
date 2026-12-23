@@ -4,7 +4,7 @@
 
 Target architecture for the v2 rewrite. Decisions behind it live in `docs/adr/001-mvp-go-rewrite.md`.
 
-This describes where the project is going, not where it is. The v1 `client/` and `server/` directories still run the old stack; see "v1, for reference" at the bottom.
+This describes where the project is going, not where it is. The v1 `client/` and `server/` directories were removed at cutover (#46); see "v1, for reference" at the bottom.
 
 ## Shape
 
@@ -33,7 +33,7 @@ docs/
 docker-compose.yml    Postgres + the Go service
 ```
 
-`client/` and `server/` are v1 and get deleted once `web/` reaches parity.
+`client/` and `server/` were v1 and are deleted; they remain in git history.
 
 ## Toolchain
 
