@@ -1,45 +1,49 @@
-![alt text](https://github.com/Craigp10/MeeMeals/blob/main/client/public/meemeal.png?raw=true)
+![MeeMeals](web/public/meemeal.png)
 
-MeeMeals is a passion project that I developed to help users get organized with their meals. I have a lot of future plans for application but currently users can create meals, schedule their meals, and view the current week schedule of meals!
+MeeMeals helps you get organized with your meals: build a meal library, schedule meals into slots on a calendar, and generate shopping lists.
 
-View MeeMeals [here](http://meemeals.com) **Disclaimer, website is no longer hosted on AWS**
+The stack is a Go API (`api/`) on Postgres, with a React + TypeScript + Vite web app (`web/`). Design: `docs/adr/002-mvp-definition.md` and `docs/design/mvp-system-design.md`. The v1 Express/Mongo stack was retired in #46 and lives only in git history.
 
-The technologies used are React, NodeJS, MongoDB, Nginx, redis, Typescript, and AWS/EC2
+## Local development
 
-## To run the application follow these steps
+1. `cp .env.example .env` and set `POSTGRES_PASSWORD` (Postgres will not start without it).
+2. `docker compose up --build`
 
-### Services
+This starts only Postgres, the Go API and the web app:
 
-Run Docker Services
-`docker compose down -v --remove-orphans docker compose up`
+| Service | URL |
+| --- | --- |
+| web | http://localhost:5173 |
+| api | http://localhost:8081 (`/api/healthz`, `/api/readyz`) |
+| postgres | localhost:5432 |
 
-Rebuild
-docker compose down -v --remove-orphans
-docker compose up --build
+Change ports with `WEB_PORT`, `API_PORT` and `POSTGRES_PORT` in `.env`. Data lives in the `postgres_data` volume; `docker compose down -v` deletes it.
 
-## Running the new stack (Go API + Postgres + web)
-
-`docker compose up --build` starts Postgres, the Go API and the web app (`http://localhost:5173`). Auth is a no-op for now, so there is no sign-in. The web app currently shows stub data until the meal, slot and calendar endpoints are wired (#40-#42).
-
-**v1 is deprecated.** The Express/Mongo/Redis stack and `client/` no longer start by default; use `docker compose --profile legacy up` to run them. They are removed in #46.
+Auth is not wired yet, so there is no sign-in locally. The web app shows stub data until the meal, slot and calendar endpoints are wired.
 
 To run the web app outside Docker: `cd web && cp .env.example .env && npm install && npm run dev`.
 
+### Migrate
 
-The Go service in `api/` and its Postgres database run alongside the v1 services above, on ports that don't collide with them.
-
-1. `cp .env.example .env` and set `POSTGRES_PASSWORD` (Postgres won't start without it).
-2. `docker compose up --build postgres api`
-3. Check it: `curl localhost:8081/api/healthz` and `curl localhost:8081/api/readyz`.
-
-The API is on `localhost:8081` and Postgres on `localhost:5432` (change them with `API_PORT` / `POSTGRES_PORT` in `.env`). Data lives in the `postgres_data` volume; `docker compose down -v` deletes it.
-
-`docker compose up api` applies every pending migration before the service starts serving traffic — there is no flag or environment variable to skip this, so the API never serves against a schema it could not apply. A normal restart (`docker compose restart api`) is a no-op once the schema is current.
+`docker compose up api` applies every pending migration before the service starts serving traffic. There is no flag or environment variable to skip this. A normal restart is a no-op once the schema is current.
 
 To run migrations by hand against `DATABASE_URL`:
 
-- `api migrate up` — applies every pending migration; safe to run when already up to date.
-- `api migrate down` — rolls back exactly one step (the most recently applied migration). This drops the tables that migration created, and the data in them is not recoverable. It acts on whatever database `DATABASE_URL` names, with no confirmation prompt, so make sure that variable points where you think before running it.
-- `api migrate status` — lists every migration and whether it is applied or pending.
+- `api migrate up` applies every pending migration; safe to repeat.
+- `api migrate down` rolls back exactly one step. This drops the tables that migration created and the data is not recoverable. It acts on whatever database `DATABASE_URL` names, with no confirmation prompt.
+- `api migrate status` lists each migration as applied or pending.
 
 For example, against the compose stack: `docker compose run --rm api migrate status`.
+
+### Seed
+
+Per-environment seed data is not available yet (tracked in #27).
+
+### Tests
+
+- API: `cd api && make test` (`make test-integration` runs the Postgres-backed tests).
+- Web: `cd web && npm test` (needs Node 22 or newer).
+
+## Deploy
+
+Deployment (Terraform, CI/CD, single image) is not in place yet. The target design is in `docs/infrastructure.md`.

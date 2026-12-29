@@ -1,6 +1,6 @@
 # web
 
-Vite + React + TypeScript app carried over from `client/` (see ADR 002).
+Vite + React + TypeScript app carried over from the retired v1 `client/` (see ADR 002).
 
 ```
 cp .env.example .env   # set API_PROXY_TARGET to the Go service

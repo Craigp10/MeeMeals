@@ -1,65 +1,4 @@
-version: '3.8'
-
 services:
-  # v1 (Express/Mongo/Redis) is deprecated: only started with `--profile legacy`.
-  backend:
-    profiles: [legacy]
-    build:
-      context: ./server
-      dockerfile: Dockerfile
-    ports:
-      - "8080:8080"               # Backend exposed on localhost:8080
-    environment:
-      NODE_OPTIONS: "--openssl-legacy-provider"
-      # Add any other env vars or use env_file here
-    volumes:
-      - ./server:/app
-      # - /app/node_modules
-    depends_on:
-      - mongo
-      - redis
-    command: nodemon server.js
-
-  client:
-    profiles: [legacy]
-    build:
-      context: ./client
-      dockerfile: Dockerfile
-    ports:
-      - "8000:8000"              # React dev server exposed on localhost:3000
-    environment:
-      NODE_OPTIONS: "--openssl-legacy-provider" 
-      CHOKIDAR_USEPOLLING: true  # Enables hot reload on Docker for Mac/Windows
-    volumes:
-      - ./client:/app
-      - /app/node_modules
-    command: npm start
-
-  mongo:
-    profiles: [legacy]
-    image: mongo:6
-    restart: always
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongo_data:/data/db
-
-  redis:
-    profiles: [legacy]
-    image: redis:7
-    restart: always
-    ports:
-      - "6379:6379"
-    environment:
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - REDIS_PASSWORD=yourpassword
-      - SESSION_SECRET=yourSecret
-      - COOKIE_NAME=session_id
-    volumes:
-      - redis_data:/data
-
-  # --- v2 stack (Go API + Postgres). Start with: docker compose up postgres api
   postgres:
     image: postgres:18
     restart: unless-stopped
@@ -113,6 +52,4 @@ services:
 
 volumes:
   web_node_modules:
-  mongo_data:
-  redis_data:
   postgres_data:
